@@ -1,92 +1,115 @@
-"use client"
+"use client";
 
-import { useState, useEffect } from "react"
-import { ArrowLeft, Camera, Clock, FileText, Pill, ChevronRight, Trash2, CheckCircle2, AlertCircle } from "lucide-react"
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { CameraView } from "@/components/camera-view"
-import { ShaderAnimation } from "@/components/ui/shader-animation"
-import CinematicThemeSwitcher from "@/components/ui/cinematic-theme-switcher"
-import { InfoBottomSheet } from "@/components/info-bottom-sheet"
-import { getMedicineInfo } from "@/lib/ai-service"
-import type { ScanResult, DetectedMedicine, MedicineInfo } from "@/lib/types"
+import { useState, useEffect } from "react";
+import {
+  ArrowLeft,
+  Camera,
+  Clock,
+  FileText,
+  Pill,
+  ChevronRight,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { CameraView } from "@/components/camera-view";
+import { ShaderAnimation } from "@/components/ui/shader-animation";
+import CinematicThemeSwitcher from "@/components/ui/cinematic-theme-switcher";
+import { InfoBottomSheet } from "@/components/info-bottom-sheet";
+import { getMedicineInfo } from "@/lib/ai-service";
+import type { ScanResult, DetectedMedicine, MedicineInfo } from "@/lib/types";
 
 export function ScanPage() {
-  const [showCamera, setShowCamera] = useState(false)
-  const [activeTab, setActiveTab] = useState<"current" | "history">("current")
-  const [currentScan, setCurrentScan] = useState<ScanResult | null>(null)
-  
-  const [selectedMedicineName, setSelectedMedicineName] = useState<string | null>(null)
-  const [selectedMedicineData, setSelectedMedicineData] = useState<MedicineInfo | null>(null)
-  const [isLoadingDetails, setIsLoadingDetails] = useState(false)
-  
-  const [scanHistory, setScanHistory] = useState<ScanResult[]>([])
+  const [showCamera, setShowCamera] = useState(false);
+  const [activeTab, setActiveTab] = useState<"current" | "history">("current");
+  const [currentScan, setCurrentScan] = useState<ScanResult | null>(null);
+
+  const [selectedMedicineName, setSelectedMedicineName] = useState<
+    string | null
+  >(null);
+  const [selectedMedicineData, setSelectedMedicineData] =
+    useState<MedicineInfo | null>(null);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+
+  const [scanHistory, setScanHistory] = useState<ScanResult[]>([]);
 
   useEffect(() => {
-    const saved = localStorage.getItem("MedMan-history")
+    const saved = localStorage.getItem("MedMan-history");
     if (saved) {
-      setScanHistory(JSON.parse(saved))
+      setScanHistory(JSON.parse(saved));
     }
-  }, [])
+  }, []);
 
   useEffect(() => {
     if (scanHistory.length > 0) {
-      localStorage.setItem("MedMan-history", JSON.stringify(scanHistory))
+      localStorage.setItem("MedMan-history", JSON.stringify(scanHistory));
     }
-  }, [scanHistory])
+  }, [scanHistory]);
 
-  const handleScanComplete = (imageUrl: string, medicines: DetectedMedicine[]) => {
+  const handleScanComplete = (
+    imageUrl: string,
+    medicines: DetectedMedicine[],
+  ) => {
     const newScan: ScanResult = {
       id: Date.now().toString(),
       date: new Date().toISOString(),
       imageUrl,
       medicines,
       medicineDetails: {},
-    }
-    setCurrentScan(newScan)
-    setScanHistory((prev) => [newScan, ...prev])
-    setShowCamera(false)
-    setActiveTab("current")
-  }
+    };
+    setCurrentScan(newScan);
+    setScanHistory((prev) => [newScan, ...prev]);
+    setShowCamera(false);
+    setActiveTab("current");
+  };
 
   const handleMedicineClick = async (medicineName: string) => {
-    setSelectedMedicineName(medicineName)
-    
-    if (!currentScan) return
+    setSelectedMedicineName(medicineName);
+
+    if (!currentScan) return;
 
     // 1. Check Cache
-    if (currentScan.medicineDetails && currentScan.medicineDetails[medicineName]) {
-      const cached = currentScan.medicineDetails[medicineName]
+    if (
+      currentScan.medicineDetails &&
+      currentScan.medicineDetails[medicineName]
+    ) {
+      const cached = currentScan.medicineDetails[medicineName];
       // Only use cache if it's not a previous failure/unknown result
       if (cached.verified || cached.description.length > 50) {
-         setSelectedMedicineData(cached)
-         return
+        setSelectedMedicineData(cached);
+        return;
       }
     }
 
     // 2. Fetch
-    setIsLoadingDetails(true)
-    setSelectedMedicineData(null)
+    setIsLoadingDetails(true);
+    setSelectedMedicineData(null);
 
     try {
-      const info = await getMedicineInfo(medicineName)
-      setSelectedMedicineData(info)
-      
+      const info = await getMedicineInfo(medicineName);
+      setSelectedMedicineData(info);
+
       // 3. Cache only if useful data found
-      if (info.verified || (info.description && info.drugClass !== "Unidentified")) {
+      if (
+        info.verified ||
+        (info.description && info.drugClass !== "Unidentified")
+      ) {
         const updatedScan = {
           ...currentScan,
           medicineDetails: {
             ...currentScan.medicineDetails,
-            [medicineName]: info
-          }
-        }
-        setCurrentScan(updatedScan)
-        setScanHistory(prev => prev.map(s => s.id === updatedScan.id ? updatedScan : s))
+            [medicineName]: info,
+          },
+        };
+        setCurrentScan(updatedScan);
+        setScanHistory((prev) =>
+          prev.map((s) => (s.id === updatedScan.id ? updatedScan : s)),
+        );
       }
-
     } catch (error) {
-      console.error("Failed to fetch details:", error)
+      console.error("Failed to fetch details:", error);
       // Pass a dummy object so the sheet doesn't break, letting the user know to retry
       setSelectedMedicineData({
         verified: false,
@@ -100,25 +123,30 @@ export function ScanPage() {
         warnings: [],
         interactions: [],
         generalSafety: "-",
-        sources: []
-      })
+        sources: [],
+      });
     } finally {
-      setIsLoadingDetails(false)
+      setIsLoadingDetails(false);
     }
-  }
+  };
 
   const clearHistory = () => {
-    setScanHistory([])
-    localStorage.removeItem("MedMan-history")
-  }
+    setScanHistory([]);
+    localStorage.removeItem("MedMan-history");
+  };
 
   const viewHistoryScan = (scan: ScanResult) => {
-    setCurrentScan(scan)
-    setActiveTab("current")
-  }
+    setCurrentScan(scan);
+    setActiveTab("current");
+  };
 
   if (showCamera) {
-    return <CameraView onClose={() => setShowCamera(false)} onScanComplete={handleScanComplete} />
+    return (
+      <CameraView
+        onClose={() => setShowCamera(false)}
+        onScanComplete={handleScanComplete}
+      />
+    );
   }
 
   return (
@@ -140,8 +168,12 @@ export function ScanPage() {
                 <Camera className="h-5 w-5 text-primary-foreground" />
               </div>
               <div>
-                <h1 className="text-xl font-semibold text-foreground">MedMan</h1>
-                <p className="text-xs text-muted-foreground">Scan & identify medicines</p>
+                <h1 className="text-xl font-semibold text-foreground">
+                  MedMan
+                </h1>
+                <p className="text-xs text-muted-foreground">
+                  Scan & identify medicines
+                </p>
               </div>
             </div>
           </div>
@@ -195,11 +227,18 @@ export function ScanPage() {
               {!currentScan ? (
                 <div className="rounded-2xl border backdrop-blur-xl bg-white/10 dark:bg-black/10 p-12 text-center shadow-lg">
                   <Camera className="mx-auto h-16 w-16 text-muted-foreground/30 mb-4" />
-                  <h3 className="text-lg font-semibold text-foreground mb-2">No Active Scan</h3>
+                  <h3 className="text-lg font-semibold text-foreground mb-2">
+                    No Active Scan
+                  </h3>
                   <p className="text-muted-foreground mb-6">
-                    Start a new scan to identify medicines and get detailed information.
+                    Start a new scan to identify medicines and get detailed
+                    information.
                   </p>
-                  <Button onClick={() => setShowCamera(true)} variant="outline" className="backdrop-blur-xl">
+                  <Button
+                    onClick={() => setShowCamera(true)}
+                    variant="outline"
+                    className="backdrop-blur-xl"
+                  >
                     <Camera className="mr-2 h-4 w-4" />
                     Start Scanning
                   </Button>
@@ -226,19 +265,29 @@ export function ScanPage() {
                   )}
 
                   <div>
-                    <h3 className="text-lg font-semibold text-foreground mb-4">Detected Medicines</h3>
+                    <h3 className="text-lg font-semibold text-foreground mb-4">
+                      Detected Medicines
+                    </h3>
                     {currentScan.medicines.length === 0 ? (
                       <div className="rounded-2xl border backdrop-blur-xl bg-white/10 dark:bg-black/10 p-8 text-center shadow-lg">
                         <Pill className="mx-auto h-12 w-12 text-muted-foreground/30 mb-3" />
-                        <p className="text-muted-foreground">No medicines detected in this scan.</p>
-                        <p className="text-sm text-muted-foreground mt-1">Try scanning a clearer image of the label.</p>
+                        <p className="text-muted-foreground">
+                          No medicines detected in this scan.
+                        </p>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Try scanning a clearer image of the label.
+                        </p>
                       </div>
                     ) : (
                       <div className="space-y-3">
                         {currentScan.medicines.map((medicine) => {
-                          const details = currentScan.medicineDetails?.[medicine.name];
+                          const details =
+                            currentScan.medicineDetails?.[medicine.name];
                           const isVerified = details?.verified;
-                          const hasDetails = details && details.description && details.drugClass !== "Unidentified";
+                          const hasDetails =
+                            details &&
+                            details.description &&
+                            details.drugClass !== "Unidentified";
 
                           return (
                             <button
@@ -248,13 +297,19 @@ export function ScanPage() {
                             >
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-4">
-                                  <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${isVerified ? 'bg-green-500/10 text-green-500' : 'bg-primary/10 text-primary'}`}>
+                                  <div
+                                    className={`flex h-12 w-12 items-center justify-center rounded-xl ${isVerified ? "bg-green-500/10 text-green-500" : "bg-primary/10 text-primary"}`}
+                                  >
                                     <Pill className="h-6 w-6" />
                                   </div>
                                   <div>
-                                    <h4 className="font-semibold text-foreground">{medicine.name}</h4>
+                                    <h4 className="font-semibold text-foreground">
+                                      {medicine.name}
+                                    </h4>
                                     <p className="text-sm text-muted-foreground">
-                                      {hasDetails ? "Details Loaded" : "Tap to analyze"}
+                                      {hasDetails
+                                        ? "Details Loaded"
+                                        : "Tap to analyze"}
                                     </p>
                                   </div>
                                 </div>
@@ -269,7 +324,7 @@ export function ScanPage() {
                                 </div>
                               </div>
                             </button>
-                          )
+                          );
                         })}
                       </div>
                     )}
@@ -293,7 +348,9 @@ export function ScanPage() {
               {scanHistory.length === 0 ? (
                 <div className="rounded-2xl border backdrop-blur-xl bg-white/10 dark:bg-black/10 p-12 text-center shadow-lg">
                   <FileText className="mx-auto h-12 w-12 text-muted-foreground/50 mb-4" />
-                  <p className="text-muted-foreground">No scan history yet. Start scanning to build your history.</p>
+                  <p className="text-muted-foreground">
+                    No scan history yet. Start scanning to build your history.
+                  </p>
                 </div>
               ) : (
                 <>
@@ -363,5 +420,5 @@ export function ScanPage() {
         onClose={() => setSelectedMedicineName(null)}
       />
     </div>
-  )
+  );
 }

@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import { ScanPage } from "@/components/scan-page"
+import { ScanPage } from "@/components/scan-page";
 
 export default function Scan() {
-  return <ScanPage />
+  return <ScanPage />;
 }
